@@ -1,0 +1,8 @@
+{
+  "name": "DropLink — Instant File & Link Sharing",
+  "description": "Upload files, photos, text snippets, or links to generate instant public URLs with password protection, custom expiration dates, download limits, and a full link management dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
