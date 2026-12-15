@@ -16,7 +16,11 @@ import {
   Link2,
   Lock,
 } from 'lucide-react';
-import { fetchPublicShare, unlockPublicShare } from '../api/client';
+import {
+  fetchPublicShare,
+  resolveFallbackBlobUrl,
+  unlockPublicShare,
+} from '../api/client';
 import type { PublicShareInfo } from '../types';
 import {
   copyToClipboard,
@@ -52,9 +56,11 @@ export function PublicSharePage({ slug, onBackToDashboard }: PublicSharePageProp
   const [localDownloads, setLocalDownloads] = useState<number>(0);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [fallbackBlobUrl, setFallbackBlobUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    let createdBlobUrl: string | null = null;
     setLoading(true);
     setNotFoundError(null);
     setUnlockToken(null);
@@ -62,9 +68,10 @@ export function PublicSharePage({ slug, onBackToDashboard }: PublicSharePageProp
     setUnlockedUrl(null);
     setPasswordInput('');
     setUnlockError(null);
+    setFallbackBlobUrl(null);
 
     fetchPublicShare(slug)
-      .then((data) => {
+      .then(async (data) => {
         if (!active) return;
         setInfo(data);
         setLocalDownloads(data.downloadCount);
@@ -73,6 +80,13 @@ export function PublicSharePage({ slug, onBackToDashboard }: PublicSharePageProp
         }
         if (typeof data.targetUrl === 'string') {
           setUnlockedUrl(data.targetUrl);
+        }
+        const blobUrl = await resolveFallbackBlobUrl(slug);
+        if (active && blobUrl) {
+          createdBlobUrl = blobUrl;
+          setFallbackBlobUrl(blobUrl);
+        } else if (blobUrl) {
+          URL.revokeObjectURL(blobUrl);
         }
       })
       .catch((err) => {
@@ -85,6 +99,7 @@ export function PublicSharePage({ slug, onBackToDashboard }: PublicSharePageProp
 
     return () => {
       active = false;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
     };
   }, [slug]);
 
@@ -122,8 +137,10 @@ export function PublicSharePage({ slug, onBackToDashboard }: PublicSharePageProp
   };
 
   const tokenQuery = unlockToken ? `?token=${encodeURIComponent(unlockToken)}` : '';
-  const contentUrl = `/api/shares/${encodeURIComponent(slug)}/content${tokenQuery}`;
-  const downloadUrl = `/api/shares/${encodeURIComponent(slug)}/download${tokenQuery}`;
+  const contentUrl =
+    fallbackBlobUrl || `/api/shares/${encodeURIComponent(slug)}/content${tokenQuery}`;
+  const downloadUrl =
+    fallbackBlobUrl || `/api/shares/${encodeURIComponent(slug)}/download${tokenQuery}`;
 
   const isUnavailable =
     info !== null &&

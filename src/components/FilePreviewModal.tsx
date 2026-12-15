@@ -10,7 +10,7 @@ import {
   Lock,
   X,
 } from 'lucide-react';
-import { fetchDashboardPreview } from '../api/client';
+import { fetchDashboardPreview, resolveFallbackBlobUrl } from '../api/client';
 import type { DashboardFilePreview, LinkItem } from '../types';
 import {
   copyToClipboard,
@@ -32,14 +32,24 @@ export function FilePreviewModal({ link, onClose, onOpenShare }: FilePreviewModa
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [fallbackBlobUrl, setFallbackBlobUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    let createdBlobUrl: string | null = null;
     setLoading(true);
     setError(null);
     fetchDashboardPreview(link.slug)
-      .then((data) => {
-        if (active) setPreview(data);
+      .then(async (data) => {
+        if (!active) return;
+        setPreview(data);
+        const blobUrl = await resolveFallbackBlobUrl(link.slug);
+        if (active && blobUrl) {
+          createdBlobUrl = blobUrl;
+          setFallbackBlobUrl(blobUrl);
+        } else if (blobUrl) {
+          URL.revokeObjectURL(blobUrl);
+        }
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Failed to load preview.');
@@ -49,6 +59,7 @@ export function FilePreviewModal({ link, onClose, onOpenShare }: FilePreviewModa
       });
     return () => {
       active = false;
+      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
     };
   }, [link.slug]);
 
@@ -68,8 +79,8 @@ export function FilePreviewModal({ link, onClose, onOpenShare }: FilePreviewModa
     }
   };
 
-  const contentUrl = `/api/links/${encodeURIComponent(link.slug)}/content`;
-  const downloadUrl = `/api/links/${encodeURIComponent(link.slug)}/download`;
+  const contentUrl = fallbackBlobUrl || `/api/links/${encodeURIComponent(link.slug)}/content`;
+  const downloadUrl = fallbackBlobUrl || `/api/links/${encodeURIComponent(link.slug)}/download`;
 
   const baseMime = (link.mimeType || '').split(';')[0].trim().toLowerCase();
   const isRasterImage =
