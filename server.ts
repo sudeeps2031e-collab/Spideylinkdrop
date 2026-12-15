@@ -1,6 +1,7 @@
 import path from 'node:path';
-import express, { type Request, type Response } from 'express';
-import { createApiApp } from './server/app.ts';
+import express from 'express';
+import type { Request, Response } from 'express';
+import { createApiApp } from './api/index.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 
